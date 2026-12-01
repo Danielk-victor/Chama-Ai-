@@ -7,7 +7,6 @@ import br.com.chamaai.usuario.TipoUsuario;
 import br.com.chamaai.usuario.Usuario;
 import org.junit.jupiter.api.Test;
 
-/** Testes unitários do JwtService (Etapa 3). Sem Spring: instancia a classe direto. */
 class JwtServiceTest {
 
     private static final String SEGREDO = "segredo-de-teste-com-mais-de-32-caracteres-123456";
@@ -36,7 +35,6 @@ class JwtServiceTest {
 
     @Test
     void tokenExpirado_naoEhAceito() {
-        // Validade negativa: o token já nasce vencido.
         JwtService jwt = new JwtService(SEGREDO, -1);
         String token = jwt.gerarToken(usuario());
         assertTrue(jwt.lerIdDoUsuario(token).isEmpty());

@@ -22,10 +22,6 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Testes de integração: sobem o Spring completo (com H2) e chamam os endpoints reais.
- * Cada teste roda numa transação que é desfeita no fim, então os dados não se misturam.
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -50,8 +46,6 @@ class FluxoApiIT {
         categoriaId = categorias.save(categoria).getId();
     }
 
-    // ---------- auxiliares ----------
-
     private String json(String email, String senha, String tipo) {
         return """
             {"nome":"Joao Silva","email":"%s","senha":"%s","telefoneWhatsapp":"(83) 9 9999-0000",
@@ -69,8 +63,6 @@ class FluxoApiIT {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return JsonPath.read(corpo, "$.token");
     }
-
-    // ---------- Etapa 2: cadastro ----------
 
     @Test
     void cadastroValido_retorna201_semExporSenha() throws Exception {
@@ -105,8 +97,6 @@ class FluxoApiIT {
                         .content(json("joao@exemplo.com", "senha1234", "ADMIN")))
                 .andExpect(status().isBadRequest());
     }
-
-    // ---------- Etapa 3: login e segurança ----------
 
     @Test
     void loginComSenhaErrada_retorna401() throws Exception {
@@ -154,8 +144,6 @@ class FluxoApiIT {
         mvc.perform(get("/api/cidades")).andExpect(status().isOk());
     }
 
-    // ---------- Etapa 4: perfil e serviços ----------
-
     private String perfilJson() {
         return """
             {"categoriaId":%d,"cidadeId":%d,"descricao":"Instalações elétricas residenciais",
@@ -192,7 +180,6 @@ class FluxoApiIT {
         mvc.perform(put("/api/prestador/perfil").header("Authorization", auth)
                 .contentType(MediaType.APPLICATION_JSON).content(perfilJson())).andExpect(status().isOk());
 
-        // cria
         String corpo = mvc.perform(post("/api/prestador/servicos").header("Authorization", auth)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nome\":\"Instalação de tomadas\",\"tipoCobranca\":\"HORA\",\"valor\":80.00}"))
@@ -201,20 +188,68 @@ class FluxoApiIT {
                 .andReturn().getResponse().getContentAsString();
         Integer id = JsonPath.read(corpo, "$.id");
 
-        // valor ausente em serviço por hora é recusado
         mvc.perform(post("/api/prestador/servicos").header("Authorization", auth)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nome\":\"Reparo\",\"tipoCobranca\":\"HORA\"}"))
                 .andExpect(status().isBadRequest());
 
-        // lista
         mvc.perform(get("/api/prestador/servicos").header("Authorization", auth))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
 
-        // remove (exclusão lógica) e a lista fica vazia
         mvc.perform(delete("/api/prestador/servicos/" + id).header("Authorization", auth))
                 .andExpect(status().isNoContent());
         mvc.perform(get("/api/prestador/servicos").header("Authorization", auth))
                 .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void buscaDeCidadePorParteDoNome_filtraSemDiferenciarMaiusculas() throws Exception {
+        mvc.perform(get("/api/cidades").param("busca", "VICENTE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].nome").value("São Vicente do Seridó"));
+        mvc.perform(get("/api/cidades").param("busca", "inexistente"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void cadastroComCidadePorNomeEUf_semAcentoEEmMinusculas_retorna201() throws Exception {
+        String corpo = """
+            {"nome":"Joao Silva","email":"porNome@exemplo.com","senha":"senha1234","telefoneWhatsapp":"(83) 9 9999-0000",
+             "cidade":"sao vicente do serido","uf":"pb","tipo":"CONTRATANTE"}""";
+        mvc.perform(post("/api/auth/cadastro").contentType(MediaType.APPLICATION_JSON).content(corpo))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.email").value("pornome@exemplo.com"));
+    }
+
+    @Test
+    void cadastroComCidadeInexistente_retorna400() throws Exception {
+        String corpo = """
+            {"nome":"Joao Silva","email":"semCidade@exemplo.com","senha":"senha1234","telefoneWhatsapp":"(83) 9 9999-0000",
+             "cidade":"Cidade Inventada","uf":"PB","tipo":"CONTRATANTE"}""";
+        mvc.perform(post("/api/auth/cadastro").contentType(MediaType.APPLICATION_JSON).content(corpo))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void cadastroSemNenhumaCidade_retorna400() throws Exception {
+        String corpo = """
+            {"nome":"Joao Silva","email":"semInfo@exemplo.com","senha":"senha1234","telefoneWhatsapp":"(83) 9 9999-0000",
+             "tipo":"CONTRATANTE"}""";
+        mvc.perform(post("/api/auth/cadastro").contentType(MediaType.APPLICATION_JSON).content(corpo))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void perfilComCidadePorNomeEUf_retorna200() throws Exception {
+        cadastrar("eletricista@exemplo.com", "PRESTADOR");
+        String corpo = """
+            {"categoriaId":%d,"cidade":"São Vicente do Seridó","uf":"PB","descricao":"Eletricista"}""".formatted(categoriaId);
+        mvc.perform(put("/api/prestador/perfil")
+                        .header("Authorization", "Bearer " + tokenDe("eletricista@exemplo.com"))
+                        .contentType(MediaType.APPLICATION_JSON).content(corpo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cidadeNome").value("São Vicente do Seridó"));
     }
 }

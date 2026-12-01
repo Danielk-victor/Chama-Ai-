@@ -18,7 +18,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 
-/** Testes unitários da regra de valor dos serviços (RF04). */
 @ExtendWith(MockitoExtension.class)
 class ServicoServiceTest {
 

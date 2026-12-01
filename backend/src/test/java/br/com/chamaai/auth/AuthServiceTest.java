@@ -8,7 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import br.com.chamaai.catalogo.Cidade;
-import br.com.chamaai.catalogo.CidadeRepository;
+import br.com.chamaai.catalogo.CidadeService;
 import br.com.chamaai.compartilhado.RegraDeNegocioException;
 import br.com.chamaai.usuario.TipoUsuario;
 import br.com.chamaai.usuario.Usuario;
@@ -23,12 +23,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-/** Testes unitários das regras de cadastro e login (RN01, RN11). Dependências simuladas com Mockito. */
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
 
     @Mock UsuarioRepository usuarios;
-    @Mock CidadeRepository cidades;
+    @Mock CidadeService cidades;
     @Mock PasswordEncoder encoder;
     @Mock JwtService jwt;
 
@@ -41,13 +40,13 @@ class AuthServiceTest {
 
     private CadastroRequisicao cadastro(TipoUsuario tipo) {
         return new CadastroRequisicao("Joao Silva", "  Joao@Exemplo.com ", "senha1234",
-                "(83) 9 9999-0000", 1L, tipo);
+                "(83) 9 9999-0000", 1L, null, null, tipo);
     }
 
     @Test
     void cadastroValido_normalizaEmailTelefoneEGuardaHash() {
         when(usuarios.existsByEmail("joao@exemplo.com")).thenReturn(false);
-        when(cidades.findById(1L)).thenReturn(Optional.of(new Cidade()));
+        when(cidades.resolver(1L, null, null)).thenReturn(new Cidade());
         when(encoder.encode("senha1234")).thenReturn("HASH");
         when(usuarios.save(any(Usuario.class))).thenAnswer(inv -> {
             Usuario u = inv.getArgument(0);
@@ -86,7 +85,7 @@ class AuthServiceTest {
     void telefoneCurtoDemais_retorna400() {
         when(usuarios.existsByEmail("joao@exemplo.com")).thenReturn(false);
         CadastroRequisicao req = new CadastroRequisicao("Joao", "joao@exemplo.com", "senha1234",
-                "1234", 1L, TipoUsuario.CONTRATANTE);
+                "1234", 1L, null, null, TipoUsuario.CONTRATANTE);
         RegraDeNegocioException ex = assertThrows(RegraDeNegocioException.class, () -> service.cadastrar(req));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
     }
@@ -94,7 +93,8 @@ class AuthServiceTest {
     @Test
     void cidadeInexistente_retorna400() {
         when(usuarios.existsByEmail("joao@exemplo.com")).thenReturn(false);
-        when(cidades.findById(1L)).thenReturn(Optional.empty());
+        when(cidades.resolver(1L, null, null)).thenThrow(
+                new RegraDeNegocioException(HttpStatus.BAD_REQUEST, "Cidade não encontrada"));
         RegraDeNegocioException ex = assertThrows(RegraDeNegocioException.class,
                 () -> service.cadastrar(cadastro(TipoUsuario.CONTRATANTE)));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());

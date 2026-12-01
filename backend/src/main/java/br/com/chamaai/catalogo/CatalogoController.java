@@ -3,9 +3,9 @@ package br.com.chamaai.catalogo;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Fatia vertical de exemplo: listas usadas nos filtros de busca (RF06). */
 @RestController
 @RequestMapping("/api")
 public class CatalogoController {
@@ -28,8 +28,10 @@ public class CatalogoController {
     }
 
     @GetMapping("/cidades")
-    public List<CidadeResposta> listarCidades() {
-        return cidades.findAllByOrderByNomeAsc().stream()
-                .map(c -> new CidadeResposta(c.getId(), c.getNome(), c.getUf())).toList();
+    public List<CidadeResposta> listarCidades(@RequestParam(required = false) String busca) {
+        List<Cidade> lista = (busca == null || busca.isBlank())
+                ? cidades.findAllByOrderByNomeAsc()
+                : cidades.findByNomeContainingIgnoreCaseOrderByNomeAsc(busca.trim());
+        return lista.stream().map(c -> new CidadeResposta(c.getId(), c.getNome(), c.getUf())).toList();
     }
 }
