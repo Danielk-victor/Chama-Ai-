@@ -1,10 +1,15 @@
 spring:
   application:
     name: chama-ai
+  main:
+    banner-mode: "off"
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/chamaai}
     username: ${DB_USER:chamaai}
     password: ${DB_PASSWORD:chamaai}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:5}
+      minimum-idle: 1
   jpa:
     open-in-view: false
     hibernate:
@@ -16,6 +21,22 @@ spring:
       max-file-size: 5MB
       max-request-size: 6MB
 
+server:
+  compression:
+    enabled: true
+    mime-types: application/json
+    min-response-size: 1024
+  tomcat:
+    threads:
+      max: 20
+      min-spare: 2
+
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ATIVO:true}
+  swagger-ui:
+    enabled: ${SWAGGER_ATIVO:true}
+
 app:
   jwt:
     segredo: ${JWT_SECRET:desenvolvimento-apenas-troque-em-producao-0123456789}
@@ -24,9 +45,3 @@ app:
     diretorio: ${ARMAZENAMENTO_DIR:./armazenamento}
   cors:
     origens: ${CORS_ORIGENS:http://localhost:5173}
-
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health

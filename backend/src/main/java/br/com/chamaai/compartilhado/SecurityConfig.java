@@ -21,10 +21,6 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-/**
- * Configuração de segurança: API sem estado (stateless) com JWT.
- * Rotas públicas, rotas autenticadas e rotas por perfil (ROLE_PRESTADOR, ROLE_ADMIN...).
- */
 @Configuration
 public class SecurityConfig {
 
@@ -32,33 +28,26 @@ public class SecurityConfig {
     SecurityFilterChain filtro(HttpSecurity http, JwtService jwtService, UsuarioRepository usuarios)
             throws Exception {
         http
-            // API REST com token no cabeçalho: não usa cookies de sessão, então CSRF não se aplica.
             .csrf(csrf -> csrf.disable())
             .cors(Customizer.withDefaults())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            // Sem token (ou token inválido) devolve 401 em vez de redirecionar para uma tela de login.
             .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
             .authorizeHttpRequests(a -> a
                 .requestMatchers(HttpMethod.POST, "/api/auth/cadastro", "/api/auth/login").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/categorias", "/api/cidades", "/api/prestadores/**").permitAll()
-                .requestMatchers("/actuator/health", "/error",
+                .requestMatchers("/error",
                                  "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-                // Área do prestador: somente usuários com tipo PRESTADOR.
                 .requestMatchers("/api/prestador/**").hasRole("PRESTADOR")
-                // Todo o resto exige login.
                 .anyRequest().authenticated())
-            // O filtro JWT NÃO é um @Bean de propósito: assim o Spring Boot não o registra duas vezes.
             .addFilterBefore(new JwtAuthFilter(jwtService, usuarios), UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 
-    /** Senhas são guardadas apenas como hash BCrypt (RNF03). */
     @Bean
     PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 
-    /** CORS: só o domínio do front-end (variável CORS_ORIGENS) pode chamar a API pelo navegador. */
     @Bean
     CorsConfigurationSource corsConfigurationSource(@Value("${app.cors.origens}") String[] origens) {
         CorsConfiguration config = new CorsConfiguration();
