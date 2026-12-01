@@ -7,7 +7,6 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.security.SecurityScheme;
 import org.springframework.context.annotation.Configuration;
 
-/** Documentação da API (Swagger UI) com botão "Authorize" para informar o token JWT. */
 @Configuration
 @OpenAPIDefinition(info = @Info(title = "Chama Aí API", version = "0.1.0"),
         security = @SecurityRequirement(name = "bearerAuth"))

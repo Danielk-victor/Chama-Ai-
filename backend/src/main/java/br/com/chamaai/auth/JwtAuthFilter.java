@@ -13,11 +13,6 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/**
- * Lê o cabeçalho "Authorization: Bearer <token>", valida o token e, se estiver tudo certo,
- * marca a requisição como autenticada. Se o token faltar ou for inválido, a requisição segue
- * sem autenticação e as regras do SecurityConfig respondem 401.
- */
 public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
@@ -36,11 +31,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             String token = cabecalho.substring(7);
             jwtService.lerIdDoUsuario(token)
                     .flatMap(usuarios::findById)
-                    // RN11: usuário desativado perde o acesso mesmo com token ainda válido.
                     .filter(Usuario::isAtivo)
                     .ifPresent(u -> {
                         UsuarioLogado principal = new UsuarioLogado(u.getId(), u.getEmail(), u.getTipo());
-                        // O perfil de acesso vem do banco (não do token), então mudanças valem na hora.
                         var autenticacao = new UsernamePasswordAuthenticationToken(principal, null,
                                 List.of(new SimpleGrantedAuthority("ROLE_" + u.getTipo().name())));
                         SecurityContextHolder.getContext().setAuthentication(autenticacao);

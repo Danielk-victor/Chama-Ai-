@@ -7,7 +7,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Regras de serviços e valores do prestador (US07 / RF04). */
 @Service
 public class ServicoService {
 
@@ -42,7 +41,6 @@ public class ServicoService {
         return ServicoResposta.de(servicos.save(servico));
     }
 
-    /** Exclusão lógica: o serviço some da lista, mas o registro continua no banco. */
     @Transactional
     public void remover(Long usuarioId, Long servicoId) {
         Servico servico = servicoDoUsuario(usuarioId, servicoId);
@@ -50,7 +48,6 @@ public class ServicoService {
         servicos.save(servico);
     }
 
-    /** Aplica a regra do valor: obrigatório e positivo, exceto em A_COMBINAR (onde fica nulo). */
     private void preencher(Servico servico, ServicoRequisicao req) {
         BigDecimal valor = req.valor();
         if (req.tipoCobranca() == TipoCobranca.A_COMBINAR) {

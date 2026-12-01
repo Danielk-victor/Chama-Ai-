@@ -8,7 +8,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/** Perfil profissional do prestador (tabela perfil_prestador). Um usuário PRESTADOR tem no máximo um. */
 @Entity
 @Table(name = "perfil_prestador")
 @Getter @Setter @NoArgsConstructor
@@ -39,7 +38,6 @@ public class PerfilPrestador {
     @Column(name = "foto_caminho", length = 255)
     private String fotoCaminho;
 
-    // RNF04: o prestador escolhe se o botão de WhatsApp aparece no perfil público.
     @Column(name = "exibir_whatsapp", nullable = false)
     private boolean exibirWhatsapp = true;
 

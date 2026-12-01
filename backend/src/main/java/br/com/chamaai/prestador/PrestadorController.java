@@ -15,11 +15,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Área do prestador: gerencia o próprio perfil e serviços.
- * O acesso é restrito ao perfil PRESTADOR pelo SecurityConfig; o id do usuário vem sempre do token,
- * nunca da URL, para que ninguém consiga editar os dados de outra pessoa.
- */
 @RestController
 @RequestMapping("/api/prestador")
 public class PrestadorController {

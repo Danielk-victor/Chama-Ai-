@@ -10,7 +10,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Endpoints de autenticação. Controller fino: só recebe, valida e delega ao AuthService. */
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
@@ -32,7 +31,6 @@ public class AuthController {
         return service.login(req);
     }
 
-    /** Dados do usuário logado (exige token). */
     @GetMapping("/me")
     public UsuarioResposta me(@AuthenticationPrincipal UsuarioLogado logado) {
         return service.buscarPorId(logado.id());

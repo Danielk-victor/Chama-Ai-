@@ -14,7 +14,6 @@ import javax.crypto.SecretKey;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-/** Gera e valida tokens JWT (assinados com HMAC-SHA256). */
 @Service
 public class JwtService {
 
@@ -23,12 +22,10 @@ public class JwtService {
 
     public JwtService(@Value("${app.jwt.segredo}") String segredo,
                       @Value("${app.jwt.expiracao-minutos}") long expiracaoMinutos) {
-        // O segredo precisa ter pelo menos 32 caracteres (256 bits) e vem de variável de ambiente.
         this.chave = Keys.hmacShaKeyFor(segredo.getBytes(StandardCharsets.UTF_8));
         this.expiracaoMinutos = expiracaoMinutos;
     }
 
-    /** Cria um token cujo "subject" é o id do usuário. */
     public String gerarToken(Usuario usuario) {
         Instant agora = Instant.now();
         return Jwts.builder()
@@ -40,7 +37,6 @@ public class JwtService {
                 .compact();
     }
 
-    /** Devolve o id do usuário se o token for válido; vazio se estiver adulterado, expirado ou malformado. */
     public Optional<Long> lerIdDoUsuario(String token) {
         try {
             Claims claims = Jwts.parser().verifyWith(chave).build()
