@@ -44,4 +44,8 @@ app:
   armazenamento:
     diretorio: ${ARMAZENAMENTO_DIR:./armazenamento}
   cors:
-    origens: ${CORS_ORIGENS:http://localhost:5173}
+    origens: ${CORS_ORIGENS:http://localhost:5173,http://127.0.0.1:5173}
+  busca:
+    # Enquanto não existe verificação de documentos (admin), lista também perfis em RASCUNHO.
+    # Em produção defina BUSCA_INCLUIR_RASCUNHOS=false para listar só perfis PUBLICADOS.
+    incluir-rascunhos: ${BUSCA_INCLUIR_RASCUNHOS:true}
