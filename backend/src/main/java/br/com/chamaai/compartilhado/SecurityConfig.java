@@ -38,6 +38,10 @@ public class SecurityConfig {
                 .requestMatchers("/error",
                                  "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .requestMatchers("/api/prestador/**").hasRole("PRESTADOR")
+                .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.POST, "/api/agendamentos").hasRole("CONTRATANTE")
+                .requestMatchers(HttpMethod.PATCH, "/api/agendamentos/*/confirmar", "/api/agendamentos/*/recusar",
+                                 "/api/agendamentos/*/concluir").hasRole("PRESTADOR")
                 .anyRequest().authenticated())
             .addFilterBefore(new JwtAuthFilter(jwtService, usuarios), UsernamePasswordAuthenticationFilter.class);
         return http.build();

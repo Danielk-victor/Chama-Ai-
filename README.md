@@ -1,39 +1,42 @@
-# Chama Aí – Plataforma de Serviços do Interior
+# Chama Aí
 
-Site simples para conectar **prestadores de serviço** (eletricistas, encanadores, pedreiros, babás, faxineiros, diaristas de sítio etc.) a **contratantes** do interior, com perfil público, valores, disponibilidade e **agendamento**. Prestadores enviam um **documento de identificação**, verificado pelo administrador antes de o perfil ser publicado.
+Plataforma que conecta prestadores de serviço do interior a contratantes: perfil, valores, disponibilidade, agendamento e WhatsApp. O administrador verifica o documento do prestador antes de publicar o perfil.
 
-Repositório: https://github.com/Danielk-victor/Chama-Ai-
-
-Projeto acadêmico – autor: **Daniel Victor Bezerra**.
+Autor: Daniel Victor Bezerra · https://github.com/Danielk-victor/Chama-Ai-
 
 ## Estrutura
 
-| Pasta | Conteúdo |
-|---|---|
-| `backend/` | API REST em Java 21 + Spring Boot 3.5 + PostgreSQL (Flyway) |
-| `frontend/` | Front-end React/TypeScript gerado com Lovable e integrado à API |
-| `docs/` | Artefatos das Macro Entregas (PDFs) e protótipos HTML |
-| `.github/workflows/` | Integração contínua (build e testes) |
+- `backend/`: API Java 21, Spring Boot 3.5, PostgreSQL
+- `frontend/`: HTML, CSS e JavaScript puro
+- `docs/`: artefatos, plano de testes, registro de IA
 
-## Como executar (desenvolvimento)
-
-Pré-requisitos: Java 21, Maven 3.9+ e Docker.
+## Executar
 
 ```bash
-cp .env.example .env              # ajuste se necessário
-docker compose up -d banco        # sobe o PostgreSQL
-cd backend
-mvn spring-boot:run               # API em http://localhost:8080
+docker compose up -d banco
+cd backend && mvn spring-boot:run
 ```
 
-- Documentação da API (Swagger): http://localhost:8080/swagger-ui.html
-- Saúde: http://localhost:8080/actuator/health
-- Testes: `mvn verify` (usam H2; as migrações Flyway são validadas rodando contra o PostgreSQL do Docker)
+Em outro terminal:
 
-## Documentação
+```bash
+cd frontend && python -m http.server 5173
+```
 
-Veja a pasta `docs/` e o arquivo `CONTRIBUTING.md` (padrões de desenvolvimento).
+- Site: http://localhost:5173
+- Swagger: http://localhost:8080/swagger-ui.html
+- Testes: `mvn verify` em `backend/`
 
-## Aviso de privacidade
+## Admin
 
-Documentos de identificação reais **nunca** devem ser versionados no Git, usados em testes ou enviados a ferramentas de IA.
+Criado na primeira execução: `admin@chamaai.com.br` / `Chama@2026`. Troque com `ADMIN_EMAIL` e `ADMIN_SENHA`.
+
+Variáveis de ambiente: ver `.env.example`. O Spring não lê o `.env`; defina no terminal ou no IntelliJ.
+
+## Fluxo
+
+1. Prestador se cadastra, monta o perfil e envia o documento.
+2. Admin aprova em `#/admin`.
+3. Contratante busca, chama no WhatsApp ou agenda.
+
+Nunca versione documentos reais.
