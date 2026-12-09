@@ -16,3 +16,11 @@ jobs:
       - name: Build e testes
         run: mvn -B verify
         working-directory: backend
+      - name: Guardar relatórios de teste
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorios-de-teste
+          path: |
+            backend/target/surefire-reports
+            backend/target/failsafe-reports
