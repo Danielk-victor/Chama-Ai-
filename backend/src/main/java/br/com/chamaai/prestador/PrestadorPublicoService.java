@@ -3,6 +3,8 @@ package br.com.chamaai.prestador;
 import br.com.chamaai.catalogo.CidadeRepository;
 import br.com.chamaai.compartilhado.RegraDeNegocioException;
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -17,11 +19,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Consulta pública de prestadores. Perfis SUSPENSOS e de usuários inativos nunca aparecem.
- * Enquanto a verificação de documentos (admin) não existe, {@code app.busca.incluir-rascunhos=true}
- * também lista perfis em RASCUNHO (sem o selo "verificado"). Em produção, use false.
- */
 @Service
 public class PrestadorPublicoService {
 
@@ -29,16 +26,18 @@ public class PrestadorPublicoService {
     private final ServicoRepository servicos;
     private final CidadeRepository cidades;
     private final Set<StatusPerfil> statusVisiveis;
+    private final boolean exigirServico;
 
     public PrestadorPublicoService(PerfilPrestadorRepository perfis, ServicoRepository servicos,
                                    CidadeRepository cidades,
-                                   @Value("${app.busca.incluir-rascunhos:true}") boolean incluirRascunhos) {
+                                   @Value("${app.busca.incluir-rascunhos:false}") boolean incluirRascunhos) {
         this.perfis = perfis;
         this.servicos = servicos;
         this.cidades = cidades;
         this.statusVisiveis = incluirRascunhos
                 ? EnumSet.of(StatusPerfil.PUBLICADO, StatusPerfil.RASCUNHO)
                 : EnumSet.of(StatusPerfil.PUBLICADO);
+        this.exigirServico = !incluirRascunhos;
     }
 
     @Transactional(readOnly = true)
@@ -74,10 +73,6 @@ public class PrestadorPublicoService {
         return PrestadorPublicoResposta.de(perfil, lista, true);
     }
 
-    /**
-     * A cidade filtra pelo perfil (cidade-base) OU pelo texto "região atendida", já que o
-     * prestador pode atender várias cidades e o modelo guarda uma só cidade-base.
-     */
     private Specification<PerfilPrestador> filtro(Long id, Long categoriaId, Long cidadeId, String nomeCidade) {
         return (root, query, cb) -> {
             root.fetch("usuario");
@@ -86,6 +81,13 @@ public class PrestadorPublicoService {
             List<Predicate> condicoes = new ArrayList<>();
             condicoes.add(root.get("status").in(statusVisiveis));
             condicoes.add(cb.isTrue(root.get("usuario").get("ativo")));
+            if (exigirServico) {
+                Subquery<Long> comServico = query.subquery(Long.class);
+                Root<Servico> servico = comServico.from(Servico.class);
+                comServico.select(servico.get("id")).where(
+                        cb.equal(servico.get("perfil"), root), cb.isTrue(servico.get("ativo")));
+                condicoes.add(cb.exists(comServico));
+            }
             if (id != null) {
                 condicoes.add(cb.equal(root.get("id"), id));
             }

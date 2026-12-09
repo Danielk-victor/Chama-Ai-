@@ -7,7 +7,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Rotas públicas (já liberadas no SecurityConfig: GET /api/prestadores/**). */
 @RestController
 @RequestMapping("/api/prestadores")
 public class PrestadorPublicoController {
