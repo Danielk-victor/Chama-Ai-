@@ -45,7 +45,6 @@ export function telefoneMask(input) {
   });
 }
 
-/** Mostra erros de validação do backend (campo -> mensagem) nos inputs do formulário. */
 export function mostrarErros(form, err) {
   $$(".field__erro", form).forEach((e) => e.remove());
   $$("[aria-invalid]", form).forEach((e) => e.removeAttribute("aria-invalid"));
@@ -70,10 +69,6 @@ export function setCarregando(btn, on, texto) {
   else { btn.disabled = false; btn.textContent = btn.dataset.txt || btn.textContent; }
 }
 
-/**
- * Campo de cidade com autocompletar (a base tem centenas de cidades).
- * Retorna { el, valor() -> {id,nome,uf}|null, definir(cidade) }.
- */
 export function campoCidade({ id = "cidade", rotulo = "Cidade", obrigatorio = true } = {}) {
   const wrap = document.createElement("div");
   wrap.className = "field";
@@ -87,7 +82,7 @@ export function campoCidade({ id = "cidade", rotulo = "Cidade", obrigatorio = tr
     try {
       opcoes = (await api.cidades(txt)).slice(0, 30);
       lista.innerHTML = opcoes.map((c) => `<option value="${esc(rot(c))}"></option>`).join("");
-    } catch { /* sem API: segue sem sugestões */ }
+    } catch { opcoes = []; }
   };
   input.addEventListener("input", () => {
     escolhida = opcoes.find((c) => rot(c) === input.value) || null;

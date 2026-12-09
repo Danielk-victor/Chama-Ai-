@@ -1,4 +1,3 @@
-// Cliente da API REST (Spring Boot). Envia o JWT em Authorization: Bearer.
 const BASE = (window.CHAMA_AI_CONFIG?.API_URL || "").replace(/\/$/, "");
 const KEY = "chamaai.sessao";
 
@@ -12,17 +11,23 @@ export const sessao = {
   limpar() { try { localStorage.removeItem(KEY); } catch {} },
 };
 
-async function req(metodo, caminho, corpo, { auth = false } = {}) {
+async function req(metodo, caminho, corpo, resposta = "json") {
   const headers = {};
-  if (corpo !== undefined) headers["Content-Type"] = "application/json";
+  const formulario = corpo instanceof FormData;
+  if (corpo !== undefined && !formulario) headers["Content-Type"] = "application/json";
   const s = sessao.ler();
-  if (s?.token && auth !== "nunca") headers["Authorization"] = "Bearer " + s.token;
+  if (s?.token) headers["Authorization"] = "Bearer " + s.token;
   let r;
   try {
-    r = await fetch(BASE + caminho, { method: metodo, headers, body: corpo !== undefined ? JSON.stringify(corpo) : undefined });
+    r = await fetch(BASE + caminho, {
+      method: metodo,
+      headers,
+      body: corpo === undefined ? undefined : formulario ? corpo : JSON.stringify(corpo),
+    });
   } catch {
     throw new ApiError(0, "Não foi possível falar com o servidor. Verifique se a API está rodando em " + BASE);
   }
+  if (r.ok && resposta === "blob") return r.blob();
   if (r.status === 204) return null;
   let dados = null;
   try { dados = await r.json(); } catch {}
@@ -56,7 +61,22 @@ export const api = {
   criarServico: (d) => req("POST", "/api/prestador/servicos", d),
   atualizarServico: (id, d) => req("PUT", "/api/prestador/servicos/" + id, d),
   removerServico: (id) => req("DELETE", "/api/prestador/servicos/" + id),
-  // Ainda não existem no backend (rotas já liberadas no SecurityConfig: GET /api/prestadores/**).
+  documento: () => req("GET", "/api/prestador/documento"),
+  enviarDocumento: (formulario) => req("POST", "/api/prestador/documento", formulario),
   buscarPrestadores: (f) => req("GET", "/api/prestadores" + qs(f)),
   prestador: (id) => req("GET", "/api/prestadores/" + id),
+  horarios: (id, data) => req("GET", "/api/prestadores/" + id + "/horarios" + qs({ data })),
+  disponibilidadePublica: (id) => req("GET", "/api/prestadores/" + id + "/disponibilidade"),
+  disponibilidade: () => req("GET", "/api/prestador/disponibilidade"),
+  salvarDisponibilidade: (d) => req("PUT", "/api/prestador/disponibilidade", d),
+  criarAgendamento: (d) => req("POST", "/api/agendamentos", d),
+  agendamentos: () => req("GET", "/api/agendamentos"),
+  agendamento: (id) => req("GET", "/api/agendamentos/" + id),
+  acaoAgendamento: (id, acao) => req("PATCH", "/api/agendamentos/" + id + "/" + acao),
+  mensagens: (id, depois) => req("GET", "/api/agendamentos/" + id + "/mensagens" + qs({ depois })),
+  enviarMensagem: (id, texto) => req("POST", "/api/agendamentos/" + id + "/mensagens", { texto }),
+  documentosAdmin: (status) => req("GET", "/api/admin/documentos" + qs({ status })),
+  arquivoDocumento: (id) => req("GET", "/api/admin/documentos/" + id + "/arquivo", undefined, "blob"),
+  aprovarDocumento: (id) => req("PATCH", "/api/admin/documentos/" + id + "/aprovar"),
+  rejeitarDocumento: (id, motivo) => req("PATCH", "/api/admin/documentos/" + id + "/rejeitar", { motivo }),
 };

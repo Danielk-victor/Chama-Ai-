@@ -1,24 +1,13 @@
 import { api, ApiError, sessao } from "./api.js";
 import { $, $$, esc, icons, toast, preco, iniciais, telefoneMask, mostrarErros, setCarregando, campoCidade, preencherCategorias, modal } from "./ui.js";
-import { DEMO } from "./demo.js";
+import { agendarBloco, blocoDisponibilidade, blocoDisponibilidadePublica } from "./agenda.js";
+import { blocoDocumento } from "./documento.js";
 
-const CFG = window.CHAMA_AI_CONFIG || {};
 export const irPara = (rota) => { location.hash = rota; };
 
-/* ---------- Busca de prestadores (com fallback de demonstração) ---------- */
-async function buscar(filtros, cats) {
-  try {
-    const lista = await api.buscarPrestadores(filtros);
-    return { lista: Array.isArray(lista) ? lista : lista.content || [], demo: false };
-  } catch (e) {
-    if (e.status === 404 && CFG.MODO_DEMO) {
-      const catNome = cats.find((c) => String(c.id) === String(filtros.categoriaId))?.nome;
-      const lista = DEMO.filter((p) => (!catNome || p.categoriaNome === catNome) &&
-        (!filtros.cidade || p.cidadeNome.toLowerCase() === filtros.cidade.toLowerCase()));
-      return { lista, demo: true };
-    }
-    throw e;
-  }
+async function buscar(filtros) {
+  const lista = await api.buscarPrestadores(filtros);
+  return Array.isArray(lista) ? lista : lista.content || [];
 }
 
 const aPartirDe = (p) => {
@@ -33,16 +22,13 @@ const cardPrestador = (p) => `
   <a class="pcard" href="#/prestador/${p.id}">
     <span class="avatar" aria-hidden="true">${esc(iniciais(p.nome))}</span>
     <span class="pcard__main">
-      <span class="pcard__nome">${esc(p.nome)} ${p.verificado !== false ? `<span class="verif">${icons.check}verificado</span>` : ""}</span>
+      <span class="pcard__nome">${esc(p.nome)} ${p.verificado ? `<span class="verif">${icons.check}verificado</span>` : ""}</span>
       <span class="pcard__sub">${esc(p.categoriaNome)} · ${esc(p.cidadeNome)}</span>
       <span class="pcard__preco">${esc(aPartirDe(p))}</span>
     </span>
     <span class="pcard__go" aria-hidden="true">›</span>
   </a>`;
 
-const avisoDemo = `<p class="notice" role="note"><strong>Dados de demonstração.</strong> A API ainda não possui <code>GET /api/prestadores</code>; estes perfis são fictícios.</p>`;
-
-/* ---------------------------- INÍCIO ---------------------------- */
 export async function inicio(root) {
   root.innerHTML = `
     <section class="hero">
@@ -93,7 +79,6 @@ export async function inicio(root) {
   });
 }
 
-/* --------------------------- RESULTADOS --------------------------- */
 export async function resultados(root, { query }) {
   root.innerHTML = `<div class="container page">
     <div class="page__head"><h1 id="titulo">Prestadores</h1><p class="muted" id="contagem" aria-live="polite">Buscando…</p></div>
@@ -118,47 +103,56 @@ export async function resultados(root, { query }) {
   const catNome = cats.find((c) => String(c.id) === query.categoriaId)?.nome;
   $("#titulo", root).textContent = [catNome || "Todos os prestadores", query.cidade].filter(Boolean).join(" · ");
   try {
-    const { lista, demo } = await buscar({ categoriaId: query.categoriaId, cidadeId: query.cidadeId, cidade: query.cidade }, cats);
+    const lista = await buscar({ categoriaId: query.categoriaId, cidadeId: query.cidadeId });
     $("#contagem", root).textContent = lista.length === 1 ? "1 resultado" : lista.length + " resultados";
-    $("#lista", root).innerHTML = (demo ? avisoDemo : "") + (lista.length ? lista.map(cardPrestador).join("") :
-      `<div class="empty"><h2>Nenhum prestador encontrado</h2><p>Tente outra cidade ou veja todas as categorias.</p><a class="btn btn--ghost" href="#/buscar">Limpar filtros</a></div>`);
+    $("#lista", root).innerHTML = lista.length ? lista.map(cardPrestador).join("") :
+      `<div class="empty"><h2>Nenhum prestador encontrado</h2><p>Tente outra cidade ou veja todas as categorias.</p><a class="btn btn--ghost" href="#/buscar">Limpar filtros</a></div>`;
   } catch (e) {
     $("#contagem", root).textContent = "";
-    $("#lista", root).innerHTML = `<div class="empty"><h2>Não foi possível buscar</h2><p>${esc(e.status === 404 ? "A busca de prestadores ainda não está disponível na API." : e.message)}</p></div>`;
+    $("#lista", root).innerHTML = `<div class="empty"><h2>Não foi possível buscar</h2><p>${esc(e.message)}</p></div>`;
   }
 }
 
-/* ------------------------ PERFIL PÚBLICO ------------------------- */
 export async function perfilPublico(root, { params }) {
   root.innerHTML = `<div class="container page page--narrow"><div class="skel"></div><div class="skel"></div></div>`;
-  let p, demo = false;
+  let p;
   try { p = await api.prestador(params.id); }
   catch (e) {
-    if (e.status === 404 && CFG.MODO_DEMO && DEMO.find((d) => String(d.id) === params.id)) { p = DEMO.find((d) => String(d.id) === params.id); demo = true; }
-    else { root.innerHTML = `<div class="container page page--narrow"><div class="empty"><h2>Perfil não encontrado</h2><p>${esc(e.message)}</p><a class="btn btn--ghost" href="#/buscar">Voltar à busca</a></div></div>`; return; }
+    root.innerHTML = `<div class="container page page--narrow"><div class="empty"><h2>Perfil não encontrado</h2><p>${esc(e.message)}</p><a class="btn btn--ghost" href="#/buscar">Voltar à busca</a></div></div>`;
+    return;
   }
   const servs = p.servicos || [];
   const zap = p.whatsapp ? String(p.whatsapp).replace(/\D/g, "") : "";
+  const linkZap = (servico) => {
+    const assunto = servico ? ` e quero saber mais sobre o serviço "${servico}"` : "";
+    return `https://wa.me/${zap}?text=${encodeURIComponent(`Olá, ${p.nome}! Vi seu perfil no Chama Aí${assunto}.`)}`;
+  };
   root.innerHTML = `<div class="container page page--narrow">
     <a class="back" href="javascript:history.back()">‹ Voltar</a>
-    ${demo ? avisoDemo : ""}
     <section class="card profile">
       <span class="avatar avatar--lg" aria-hidden="true">${esc(iniciais(p.nome))}</span>
       <div><h1>${esc(p.nome)}</h1>
-        ${p.verificado !== false ? `<p class="verif verif--lg">${icons.check}Identidade verificada</p>` : ""}
+        ${p.verificado ? `<p class="verif verif--lg">${icons.check}Identidade verificada</p>` : ""}
         <p class="muted">${esc(p.categoriaNome)} · ${esc(p.cidadeNome)}</p></div>
     </section>
     ${p.descricao ? `<section class="card"><h2>Sobre</h2><p class="desc">${esc(p.descricao)}</p>${p.regiaoAtendida ? `<p class="muted mt">${icons.pin}Atende: ${esc(p.regiaoAtendida)}</p>` : ""}</section>` : ""}
     <section class="card"><h2>Serviços e valores</h2>
       ${servs.length ? `<ul class="rows">${servs.map((s) => `<li><span>${esc(s.nome)}</span><strong>${esc(preco(s))}</strong></li>`).join("")}</ul>` : '<p class="muted">Nenhum serviço cadastrado ainda.</p>'}
     </section>
-    <div class="actions">
-      ${zap ? `<a class="btn btn--wa btn--lg" target="_blank" rel="noopener" href="https://wa.me/${zap}?text=${encodeURIComponent("Olá, " + p.nome + "! Vi seu perfil no Chama Aí.")}">${icons.wa}Chamar no WhatsApp</a>` :
-        `<button class="btn btn--primary btn--lg" type="button" disabled>Contato indisponível</button>`}
-    </div></div>`;
+    <section class="card" id="card-disp-publica"></section>
+    <section class="card" id="card-contato">
+      <h2>Contato</h2>
+      ${zap ? `${servs.length ? `<div class="field"><label for="zap-serv">Falar sobre o serviço</label>
+          <select class="input" id="zap-serv">${servs.map((s) => `<option value="${esc(s.nome)}">${esc(s.nome)}</option>`).join("")}</select></div>` : ""}
+        <a class="btn btn--wa btn--lg" id="zap-link" target="_blank" rel="noopener" href="${esc(linkZap(servs[0]?.nome))}">${icons.wa}Chamar no WhatsApp</a>` :
+        '<p class="muted">Este prestador não exibe o WhatsApp. Use o agendamento abaixo.</p>'}
+    </section>
+    <section class="card" id="card-agendar"></section></div>`;
+  $("#zap-serv", root)?.addEventListener("change", (e) => { $("#zap-link", root).href = linkZap(e.target.value); });
+  blocoDisponibilidadePublica($("#card-disp-publica", root), p.id);
+  agendarBloco($("#card-agendar", root), p);
 }
 
-/* ----------------------------- LOGIN ----------------------------- */
 export function login(root, { query }) {
   root.innerHTML = `<div class="container auth">
     <div class="card auth__card">
@@ -181,12 +175,11 @@ export function login(root, { query }) {
       sessao.salvar({ token: t.token, tipo: t.tipo, nome: "", email: f.email.value });
       try { const u = await api.eu(); sessao.salvar({ token: t.token, tipo: t.tipo, nome: u.nome, email: u.email }); } catch {}
       window.dispatchEvent(new Event("sessao-mudou"));
-      irPara(query.voltar || (t.tipo === "PRESTADOR" ? "/painel" : "/"));
+      irPara(query.voltar || (t.tipo === "PRESTADOR" ? "/painel" : t.tipo === "ADMIN" ? "/admin" : "/"));
     } catch (err) { erro.textContent = err.message; erro.hidden = false; setCarregando(btn, false); }
   });
 }
 
-/* ---------------------------- CADASTRO --------------------------- */
 export function cadastro(root, { query }) {
   let tipo = query.tipo === "PRESTADOR" ? "PRESTADOR" : "CONTRATANTE";
   root.innerHTML = `<div class="container auth">
@@ -202,7 +195,7 @@ export function cadastro(root, { query }) {
         <div class="field"><label for="telefoneWhatsapp">WhatsApp</label><input class="input" id="telefoneWhatsapp" name="telefoneWhatsapp" type="tel" inputmode="tel" autocomplete="tel" placeholder="(83) 90000-0000" required></div>
         <div id="slot-cidade"></div>
         <div class="field"><label for="senha">Senha <span class="muted">(mín. 8 caracteres)</span></label><input class="input" id="senha" name="senha" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></div>
-        <p class="hint" id="dica-prestador" hidden>Depois de criar a conta, você monta seu perfil e serviços no painel.</p>
+        <p class="hint" id="dica-prestador" hidden>Depois de criar a conta, você monta seu perfil, cadastra seus serviços e envia o documento de identificação para a verificação.</p>
         <button class="btn btn--primary btn--block btn--lg" type="submit">Criar conta</button>
       </form>
       <p class="auth__alt">Já tenho conta. <a href="#/login">Entrar</a></p>
@@ -224,23 +217,59 @@ export function cadastro(root, { query }) {
       sessao.salvar({ token: t.token, tipo: t.tipo, nome: f.nome.value.trim(), email: f.email.value });
       window.dispatchEvent(new Event("sessao-mudou"));
       toast("Conta criada! Bem-vindo(a).");
-      irPara(tipo === "PRESTADOR" ? "/painel" : "/");
+      irPara(tipo === "PRESTADOR" ? "/painel?etapa=documento" : "/");
     } catch (err) { mostrarErros(f, err); setCarregando(btn, false); }
   });
 }
 
-/* ------------------------ PAINEL DO PRESTADOR -------------------- */
 const STATUS = { RASCUNHO: ["Rascunho", "gray"], PUBLICADO: ["Publicado", "green"], SUSPENSO: ["Suspenso", "red"] };
 
-export async function painel(root) {
+const avisarMudanca = () => window.dispatchEvent(new Event("painel-mudou"));
+
+async function blocoChecklist(el) {
+  const ler = (promessa) => promessa.then((d) => d, () => null);
+  const atualizar = async () => {
+    const [perfil, servicos, documento, disp] = await Promise.all([
+      ler(api.perfil()), ler(api.servicos()), ler(api.documento()), ler(api.disponibilidade())]);
+    const passos = [
+      ["Criar o perfil", !!perfil],
+      ["Cadastrar ao menos um serviço", !!servicos?.length],
+      ["Enviar o documento de identificação", !!documento],
+      ["Documento aprovado pela equipe", documento?.status === "APROVADO"],
+      ["Definir a disponibilidade", !!disp?.faixas?.length],
+    ];
+    const prontos = passos.filter((x) => x[1]).length;
+    el.innerHTML = `<div class="card__head"><h2>Primeiros passos</h2><span class="badge badge--${prontos === passos.length ? "green" : "blue"}">${prontos} de ${passos.length}</span></div>
+      <ul class="checklist">${passos.map(([txt, ok]) => `<li class="${ok ? "checklist--ok" : ""}"><span class="checklist__ico" aria-hidden="true">${ok ? icons.check : ""}</span><span>${esc(txt)}${ok ? '<span class="sr-only"> (concluído)</span>' : ""}</span></li>`).join("")}</ul>
+      <p class="muted mt">${perfil?.status === "PUBLICADO" ? "Seu perfil está publicado e aparece na busca." : "Seu perfil aparece na busca assim que o documento for aprovado e houver ao menos um serviço."}</p>`;
+  };
+  const ouvir = () => atualizar();
+  window.addEventListener("painel-mudou", ouvir);
+  window.addEventListener("hashchange", () => window.removeEventListener("painel-mudou", ouvir), { once: true });
+  await atualizar();
+}
+
+export async function painel(root, { query }) {
   const s = sessao.ler();
   root.innerHTML = `<div class="container page">
-    <div class="page__head"><h1>Olá${s?.nome ? ", " + esc(s.nome.split(" ")[0]) : ""}</h1><p class="muted">Gerencie seu perfil e os serviços que você oferece.</p></div>
-    <div class="grid2">
+    <div class="page__head"><h1>Olá${s?.nome ? ", " + esc(s.nome.split(" ")[0]) : ""}</h1><p class="muted">Gerencie seu perfil, seus serviços, sua verificação e sua agenda.</p></div>
+    <section class="card" id="card-check"><div class="skel"></div></section>
+    <div class="grid2 mt">
       <section class="card" id="card-perfil"><div class="skel"></div></section>
       <section class="card" id="card-serv"><div class="skel"></div></section>
+    </div>
+    <div class="grid2 mt">
+      <section class="card" id="card-doc"><div class="skel"></div></section>
+      <section class="card" id="card-disp"><div class="skel"></div></section>
     </div></div>`;
-  await Promise.all([blocoPerfil($("#card-perfil", root)), blocoServicos($("#card-serv", root))]);
+  await Promise.all([
+    blocoChecklist($("#card-check", root)),
+    blocoPerfil($("#card-perfil", root)),
+    blocoServicos($("#card-serv", root)),
+    blocoDocumento($("#card-doc", root), avisarMudanca),
+    blocoDisponibilidade($("#card-disp", root), avisarMudanca),
+  ]);
+  if (query?.etapa === "documento") $("#card-doc", root).scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 async function blocoPerfil(el) {
@@ -283,7 +312,7 @@ async function blocoPerfil(el) {
     try {
       const body = { categoriaId: Number(f.categoriaId.value), cidadeId: c.id, descricao: f.descricao.value, regiaoAtendida: f.regiaoAtendida.value, exibirWhatsapp: f.exibirWhatsapp.checked };
       perfil = await api.salvarPerfil(body); pintarStatus(perfil); toast("Perfil salvo.");
-      window.dispatchEvent(new Event("perfil-salvo"));
+      avisarMudanca();
     } catch (err) { mostrarErros(f, err); }
     setCarregando(btn, false);
   });
@@ -305,7 +334,7 @@ async function blocoServicos(el) {
       $$("[data-rm]", lista).forEach((b) => b.addEventListener("click", async () => {
         const it = itens.find((i) => String(i.id) === b.dataset.rm);
         if (!confirm(`Remover "${it.nome}"?`)) return;
-        try { await api.removerServico(it.id); toast("Serviço removido."); carregar(); } catch (e) { toast(e.message, "erro"); }
+        try { await api.removerServico(it.id); toast("Serviço removido."); carregar(); avisarMudanca(); } catch (e) { toast(e.message, "erro"); }
       }));
     } catch (e) { lista.innerHTML = `<p class="field__erro">${esc(e.message)}</p>`; }
   };
@@ -340,12 +369,11 @@ function formServico(servico, aoSalvar) {
     try {
       const body = { nome: corpo.nome.value, tipoCobranca: tipo.value, valor: v };
       servico ? await api.atualizarServico(servico.id, body) : await api.criarServico(body);
-      m.fechar(); toast("Serviço salvo."); aoSalvar();
+      m.fechar(); toast("Serviço salvo."); aoSalvar(); avisarMudanca();
     } catch (err) { mostrarErros(corpo, err); setCarregando(btn, false); }
   });
 }
 
-/* ------------------------------ CONTA ----------------------------- */
 export async function conta(root) {
   root.innerHTML = `<div class="container page page--narrow"><div class="card" id="c"><div class="skel"></div></div></div>`;
   try {

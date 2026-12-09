@@ -1,6 +1,8 @@
 import { sessao } from "./api.js";
 import { $, $$, esc, icons } from "./ui.js";
 import * as v from "./views.js";
+import * as ag from "./agenda.js";
+import * as adm from "./admin.js";
 
 const rotas = [
   { re: /^\/$/, view: v.inicio },
@@ -9,6 +11,9 @@ const rotas = [
   { re: /^\/login$/, view: v.login, visitante: true },
   { re: /^\/cadastro$/, view: v.cadastro, visitante: true },
   { re: /^\/painel$/, view: v.painel, tipo: "PRESTADOR" },
+  { re: /^\/admin$/, view: adm.verificacao, tipo: "ADMIN" },
+  { re: /^\/agendamentos$/, view: ag.agendamentos, auth: true },
+  { re: /^\/conversa\/(\d+)$/, view: ag.conversa, params: ["id"], auth: true },
   { re: /^\/conta$/, view: v.conta, auth: true },
 ];
 
@@ -22,6 +27,8 @@ function renderTopbar() {
     <nav class="nav" id="nav" aria-label="Principal">
       ${link("/", "Início")}${link("/buscar", "Buscar")}
       ${s?.tipo === "PRESTADOR" ? link("/painel", "Meu painel") : ""}
+      ${s?.tipo === "ADMIN" ? link("/admin", "Verificação") : ""}
+      ${s && s.tipo !== "ADMIN" ? link("/agendamentos", "Agendamentos") : ""}
       <span class="nav__sp"></span>
       ${s ? `${link("/conta", esc(s.nome ? s.nome.split(" ")[0] : "Minha conta"))}<button class="btn btn--ghost btn--sm" id="sair" type="button">Sair</button>`
           : `<a class="btn btn--ghost btn--sm" href="#/login">Entrar</a><a class="btn btn--primary btn--sm" href="#/cadastro">Cadastrar</a>`}
@@ -46,7 +53,7 @@ async function rotear() {
     if (!s) { location.hash = "/login?voltar=" + encodeURIComponent(raw); return; }
     rota = null;
   }
-  if (rota?.visitante && s) { location.hash = s.tipo === "PRESTADOR" ? "/painel" : "/"; return; }
+  if (rota?.visitante && s) { location.hash = s.tipo === "PRESTADOR" ? "/painel" : s.tipo === "ADMIN" ? "/admin" : "/"; return; }
   renderTopbar();
   window.scrollTo(0, 0);
   const m = rota && caminho.match(rota.re);
